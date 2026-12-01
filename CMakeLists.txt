@@ -194,11 +194,6 @@ if(DICE_ROLL_CONFIG)
   add_dice_core(
     dice-roll-runtime "${DICE_ROLL_CONFIG}" ${roll_import_args})
   add_dice_mods(dice-roll-runtime ${DICE_ROLL_MODULES})
-  # Archive consumers need the current target's objects, not all the files
-  # remaining in the build directory after a change of module selection.
-  file(GENERATE
-    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/dice-roll-runtime-objects-$<CONFIG>.txt"
-    CONTENT "$<JOIN:$<TARGET_OBJECTS:dice-roll-runtime>,\n>\n")
 endif()
 
 if(${DICE_BENCHMARKS})
