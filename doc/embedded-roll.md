@@ -24,8 +24,10 @@ descriptions should use the `dice=` namespace, because `add_dice_mods`
 assigns slots named `SLOT_DICE_<MODULE>`.
 
 **Legacy and rolled runtime objects must not be combined in a single binary.**
-Consume only the objects under `CMakeFiles/dice-roll-runtime.dir/`, rather
-than recursively archiving all CMake `.o` files.
+For archive consumers, CMake generates `dice-roll-runtime-objects-<config>.txt`
+in the build directory, listing the exact object paths for the selected target,
+one per line. Use this list instead of scanning the build directory: a deselected
+module can leave an object file behind during an incremental build.
 
 Events, chains and slots are automatically numbered by Dice Roll from the
 configuration, with no explicit numeric IDs. Consumer code must use the
