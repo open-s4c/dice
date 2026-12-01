@@ -140,7 +140,7 @@ if(NOT "${DICE_PUBSUB_CTOR_INIT}")
 endif()
 
 # Roll module catalogs may live in independently maintained extension repos.
-set(DICE_EXTENSION_DIRS "" CACHE STRING
+set(DICE_MODULE_DIRS "" CACHE STRING
     "External Roll module catalog directories")
 
 # ------------------------------------------------------------------------------
@@ -163,7 +163,7 @@ if(${DICE_TESTS})
 endif()
 
 # Register external Roll module catalogs before configuring an embedded runtime.
-foreach(EXTENSION_DIR IN LISTS DICE_EXTENSION_DIRS)
+foreach(EXTENSION_DIR IN LISTS DICE_MODULE_DIRS)
   get_filename_component(EXTENSION_DIR "${EXTENSION_DIR}" ABSOLUTE
                          BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
   if(NOT EXISTS "${EXTENSION_DIR}/CMakeLists.txt")
@@ -186,10 +186,6 @@ set(DICE_ROLL_MODULES "" CACHE STRING
 set(DICE_ROLL_IMPORT_PATHS "" CACHE STRING
     "Semicolon-separated extra Dice Roll import search roots")
 if(DICE_ROLL_CONFIG)
-  if(NOT DICE_ROLL_MODULES)
-    message(FATAL_ERROR
-            "DICE_ROLL_CONFIG requires at least one DICE_ROLL_MODULES entry")
-  endif()
   add_library(dice-roll-runtime OBJECT)
   set(roll_import_args)
   if(DICE_ROLL_IMPORT_PATHS)
