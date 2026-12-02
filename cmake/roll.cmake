@@ -4,23 +4,20 @@ include_guard(GLOBAL)
 # the compiling target, so two libraries can compile the same source with
 # different configurations without affecting an unconfigured target.
 function(_dice_source target path slot runtime)
-  # Preprocessed assembly must not be fed a C configuration header.  The
-  # source can still be part of the same rolled target (e.g. syscall.S).
-  get_filename_component(extension "${path}" EXT)
-  if(extension MATCHES "^\\.[sS]$")
-    target_sources(${target} PRIVATE "${path}")
-    return()
-  endif()
   get_source_file_property(configured "${path}" TARGET_DIRECTORY
                            ${target} DICE_ROLL_CONFIGURED)
   if(NOT configured)
     set(rolled "$<BOOL:$<TARGET_PROPERTY:DICE_ROLL_HEADER>>")
+    # Only C/C++ sources can consume the generated C header. Keep the
+    # module-specific compile options for assembly sources as well.
+    set(rolled_c "$<AND:${rolled},$<COMPILE_LANGUAGE:C,CXX>>")
     set_property(
       SOURCE "${path}" TARGET_DIRECTORY ${target}
       APPEND
       PROPERTY
         COMPILE_OPTIONS
-        "$<${rolled}:-include;$<TARGET_PROPERTY:DICE_ROLL_HEADER>;${ARGN}>")
+        "$<${rolled_c}:-include;$<TARGET_PROPERTY:DICE_ROLL_HEADER>>"
+        "$<${rolled}:${ARGN}>")
     set(definitions "DICE_MODULE_SLOT=${slot}")
     if(runtime)
       list(APPEND definitions DICE_ROLL_RUNTIME)
@@ -28,7 +25,7 @@ function(_dice_source target path slot runtime)
     set_property(
       SOURCE "${path}" TARGET_DIRECTORY ${target}
       APPEND
-      PROPERTY COMPILE_DEFINITIONS "$<${rolled}:${definitions}>")
+      PROPERTY COMPILE_DEFINITIONS "$<${rolled_c}:${definitions}>")
     set_property(SOURCE "${path}" TARGET_DIRECTORY ${target}
                  PROPERTY DICE_ROLL_CONFIGURED TRUE)
   endif()
