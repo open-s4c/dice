@@ -65,6 +65,13 @@ into the final executable or shared library. Its generated interface target,
 `<target>-dice.h`, supplies the include paths, configuration flags, and
 generation dependency to separately compiled consumers.
 
+For consumers that select modules at build time, `add_dice_module_target(target
+core module)` creates an independent, excluded-from-all object library
+compiled against an existing core's generated interface. Build or link the
+core and each selected module object target explicitly. See
+[Embedding a rolled Dice runtime](embedded-roll.md) for the standalone
+CMake targets.
+
 Each `module` has an implicit slot for its direct `subscribes` and `publishes`
 fields. Additional named slots must be nested inside a module. Their generated
 names include the full module path, such as `SLOT_OBSERVER_STATS` for a slot

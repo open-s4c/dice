@@ -193,3 +193,42 @@ function(add_dice_mods target)
   endforeach()
   set_target_properties(${target} PROPERTIES DICE_ROLL_MODULES "${selected}")
 endfunction()
+
+# Compile a single module against an existing generated core interface,
+# without compiling the core's sources or any other module a second time.
+# The resulting object target must be linked together with the core.
+function(add_dice_module_target target core module)
+  if(NOT TARGET "${core}-dice.h")
+    message(FATAL_ERROR
+            "add_dice_module_target: '${core}' has no generated interface")
+  endif()
+  get_target_property(header "${core}" DICE_ROLL_HEADER)
+  get_filename_component(source "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.."
+                         ABSOLUTE)
+  add_library(${target} OBJECT EXCLUDE_FROM_ALL)
+  target_link_libraries(${target} PRIVATE ${core}-dice.h ${CMAKE_DL_LIBS})
+  target_include_directories(${target} PRIVATE "${source}/src/dice")
+  set_target_properties(${target} PROPERTIES DICE_ROLL_HEADER "${header}")
+  add_dice_mods(${target} "${module}")
+endfunction()
+
+# The embedded build exposes one independent target for every module catalog
+# in the built-in module directory and registered external module directories.
+# Only explicitly requested targets are compiled. A catalog whose slot is
+# absent from the configuration cannot be built against that configuration.
+function(_dice_add_module_targets core directory)
+  get_property(targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(catalog IN LISTS targets)
+    if(catalog MATCHES "^dice-([a-z0-9_]+)\\.o$")
+      set(module "${CMAKE_MATCH_1}")
+      get_target_property(kind "${catalog}" TYPE)
+      if(kind STREQUAL "OBJECT_LIBRARY")
+        add_dice_module_target(dice-roll-${module} "${core}" "${module}")
+      endif()
+    endif()
+  endforeach()
+  get_property(subdirs DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)
+  foreach(subdir IN LISTS subdirs)
+    _dice_add_module_targets("${core}" "${subdir}")
+  endforeach()
+endfunction()

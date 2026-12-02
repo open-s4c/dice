@@ -163,7 +163,15 @@ if(${DICE_TESTS})
   add_subdirectory(test)
 endif()
 
+# Declare the configuration before entering module directories so their
+# tests can use it even when no command-line override was supplied.
+set(DICE_ROLL_CONFIG "" CACHE FILEPATH
+    "Dice Roll configuration for an embedded runtime (empty disables it)")
+set(DICE_ROLL_IMPORT_PATHS "" CACHE STRING
+    "Semicolon-separated extra Dice Roll import search roots")
+
 # Register external Roll module catalogs before configuring an embedded runtime.
+set(roll_module_dirs "${CMAKE_CURRENT_SOURCE_DIR}/src/mod")
 foreach(EXTENSION_DIR IN LISTS DICE_MODULE_DIRS)
   get_filename_component(EXTENSION_DIR "${EXTENSION_DIR}" ABSOLUTE
                          BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -176,25 +184,21 @@ foreach(EXTENSION_DIR IN LISTS DICE_MODULE_DIRS)
   add_subdirectory(
     "${EXTENSION_DIR}"
     "${CMAKE_CURRENT_BINARY_DIR}/extensions/${EXTENSION_NAME}-${EXTENSION_ID}")
+  list(APPEND roll_module_dirs "${EXTENSION_DIR}")
 endforeach()
 
-# Configured Roll core used by embedded consumers (such as dice-rs).
-# It is built solely from rolled runtime sources and their module catalogs.
-set(DICE_ROLL_CONFIG "" CACHE FILEPATH
-    "Dice Roll configuration for an embedded runtime (empty disables it)")
-set(DICE_ROLL_MODULES "" CACHE STRING
-    "Semicolon-separated module names for the embedded Dice Roll runtime")
-set(DICE_ROLL_IMPORT_PATHS "" CACHE STRING
-    "Semicolon-separated extra Dice Roll import search roots")
+# Configured Roll core and independently selectable module objects.
 if(DICE_ROLL_CONFIG)
-  add_library(dice-roll-runtime OBJECT)
+  add_library(dice-roll-core OBJECT EXCLUDE_FROM_ALL)
   set(roll_import_args)
   if(DICE_ROLL_IMPORT_PATHS)
     list(APPEND roll_import_args IMPORT_PATHS ${DICE_ROLL_IMPORT_PATHS})
   endif()
   add_dice_core(
-    dice-roll-runtime "${DICE_ROLL_CONFIG}" ${roll_import_args})
-  add_dice_mods(dice-roll-runtime ${DICE_ROLL_MODULES})
+    dice-roll-core "${DICE_ROLL_CONFIG}" ${roll_import_args})
+  foreach(directory IN LISTS roll_module_dirs)
+    _dice_add_module_targets(dice-roll-core "${directory}")
+  endforeach()
 endif()
 
 if(${DICE_BENCHMARKS})
