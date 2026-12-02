@@ -80,8 +80,9 @@ dice_add_interpose_test(
 The configuration must import the tested module and allow dynamic callbacks.
 The helper generates the test source, builds an isolated Roll runtime with
 the specified module, and runs the linked executable directly. The shared
-template supports zero-argument functions using the signature mapping
-`MM_NOARGS_<function>` set to 1 (and a `void` parameter list).
+template supports zero-argument functions by mapping
+`MM_PARAMS_<function>` to `void` and `MM_ARGS_<function>` to `NONE`.
+The second tmplr pass eliminates the sentinel's argument-related code.
 Use the `dice-roll-interpose-tests` build target and
 `ctest -R '^roll-interpose-'` to build and run the generated Roll tests.
 Dice's existing preload tests use the same generator without `CONFIG`.
