@@ -152,6 +152,25 @@ add_subdirectory(include)
 add_subdirectory(src)
 include(cmake/roll.cmake)
 
+# Embedded Roll configuration, shared by explicitly registered modules.
+set(DICE_ROLL_CONFIG "" CACHE FILEPATH
+    "Dice Roll configuration for an embedded runtime (empty disables it)")
+set(DICE_ROLL_IMPORT_PATHS "" CACHE STRING
+    "Semicolon-separated extra Dice Roll import search roots")
+
+# Create the embedded core before registering interceptor modules.
+if(DICE_ROLL_CONFIG)
+  add_library(dice-roll-core OBJECT EXCLUDE_FROM_ALL)
+  set(roll_import_args)
+  if(DICE_ROLL_IMPORT_PATHS)
+    list(APPEND roll_import_args IMPORT_PATHS ${DICE_ROLL_IMPORT_PATHS})
+  endif()
+  add_dice_core(
+    dice-roll-core "${DICE_ROLL_CONFIG}" ${roll_import_args})
+endif()
+
+add_subdirectory(src/mod)
+
 set(DICE_SCRIPT
     env DICE_BUILD=${PROJECT_BINARY_DIR} DICE_SOURCE=${PROJECT_SOURCE_DIR}
     ${PROJECT_SOURCE_DIR}/scripts/dice)
@@ -163,15 +182,7 @@ if(${DICE_TESTS})
   add_subdirectory(test)
 endif()
 
-# Declare the configuration before entering module directories so their
-# tests can use it even when no command-line override was supplied.
-set(DICE_ROLL_CONFIG "" CACHE FILEPATH
-    "Dice Roll configuration for an embedded runtime (empty disables it)")
-set(DICE_ROLL_IMPORT_PATHS "" CACHE STRING
-    "Semicolon-separated extra Dice Roll import search roots")
-
-# Register external Roll module catalogs before configuring an embedded runtime.
-set(roll_module_dirs "${CMAKE_CURRENT_SOURCE_DIR}/src/mod")
+# Register external Roll modules. Their tests use the shared test helper.
 foreach(EXTENSION_DIR IN LISTS DICE_MODULE_DIRS)
   get_filename_component(EXTENSION_DIR "${EXTENSION_DIR}" ABSOLUTE
                          BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -184,22 +195,8 @@ foreach(EXTENSION_DIR IN LISTS DICE_MODULE_DIRS)
   add_subdirectory(
     "${EXTENSION_DIR}"
     "${CMAKE_CURRENT_BINARY_DIR}/extensions/${EXTENSION_NAME}-${EXTENSION_ID}")
-  list(APPEND roll_module_dirs "${EXTENSION_DIR}")
 endforeach()
 
-# Configured Roll core and independently selectable module objects.
-if(DICE_ROLL_CONFIG)
-  add_library(dice-roll-core OBJECT EXCLUDE_FROM_ALL)
-  set(roll_import_args)
-  if(DICE_ROLL_IMPORT_PATHS)
-    list(APPEND roll_import_args IMPORT_PATHS ${DICE_ROLL_IMPORT_PATHS})
-  endif()
-  add_dice_core(
-    dice-roll-core "${DICE_ROLL_CONFIG}" ${roll_import_args})
-  foreach(directory IN LISTS roll_module_dirs)
-    _dice_add_module_targets(dice-roll-core "${directory}")
-  endforeach()
-endif()
 
 if(${DICE_BENCHMARKS})
   add_subdirectory(bench/micro)

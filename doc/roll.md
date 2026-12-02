@@ -65,12 +65,14 @@ into the final executable or shared library. Its generated interface target,
 `<target>-dice.h`, supplies the include paths, configuration flags, and
 generation dependency to separately compiled consumers.
 
-For consumers that select modules at build time, `add_dice_module_target(target
-core module)` creates an independent, excluded-from-all object library
-compiled against an existing core's generated interface. Build or link the
-core and each selected module object target explicitly. See
-[Embedding a rolled Dice runtime](embedded-roll.md) for the standalone
-CMake targets.
+Register external interceptor implementations with
+`dice_add_interpose_module(module SOURCES ... [INCLUDE_DIRECTORIES ...]
+[COMPILE_OPTIONS ...] [DEPENDENCIES ...] [LINK_LIBRARIES ...])`.
+The registered modules can be used by `add_dice_mods()` in any compatible
+configuration. With `DICE_ROLL_CONFIG` set, registration also creates an
+independent, excluded-from-all `dice-roll-<module>` object target sharing
+`dice-roll-core`'s generated interface. See
+[Embedding a rolled Dice runtime](embedded-roll.md).
 
 Each `module` has an implicit slot for its direct `subscribes` and `publishes`
 fields. Additional named slots must be nested inside a module. Their generated

@@ -75,8 +75,16 @@ foreach(SRC ${SRCS})
     if("${MODULE}" IN_LIST TSAN_MODULES)
       list(APPEND ROLLED_OPTIONS -fno-sanitize=all)
     endif()
-    set_target_properties(${TARGET}.o PROPERTIES
-                          DICE_MODULE_OPTIONS "${ROLLED_OPTIONS}")
+    # Register the rolled implementation explicitly, independently of
+    # the ordinary preload/object targets above.
+    set(ROLLED_ARGS COMPILE_OPTIONS ${ROLLED_OPTIONS})
+    if(MODULE STREQUAL "tsan")
+      list(APPEND ROLLED_ARGS DEPENDENCIES expand-tsan.c)
+    endif()
+    if(APPLE AND MODULE STREQUAL "cxa")
+      list(APPEND ROLLED_ARGS LINK_LIBRARIES c++)
+    endif()
+    dice_add_interpose_module(${MODULE} SOURCES "${BUILD_SRC}" ${ROLLED_ARGS})
     target_link_libraries(${TARGET}.o PRIVATE dice.h)
     target_compile_options(${TARGET}.o PRIVATE)
     target_compile_options(${TARGET}.o PRIVATE ${OPTIONS_${MODULE}})

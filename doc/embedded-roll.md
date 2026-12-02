@@ -16,11 +16,25 @@ cmake --build build-roll --target \
 
 The core target is `dice-roll-core`; generated files live in
 `build-roll/dice-roll-core-dice/`. Its companion interface target is
-`dice-roll-core-dice.h`. Every available module catalog `dice-<module>.o` in
-the built-in module directory or a registered module directory has a
+`dice-roll-core-dice.h`. Each module registered with `dice_add_interpose_module()` has a
 `dice-roll-<module>` object target. These targets are excluded from the
 default build; request just the core and the modules you need. Their
 implementations use the same generated header and module slots.
+
+External module directories register their implementations explicitly:
+
+```cmake
+dice_add_interpose_module(
+  fcntl
+  SOURCES src/mod/fcntl.c
+  INCLUDE_DIRECTORIES include)
+```
+
+The helper also accepts `COMPILE_OPTIONS`, `DEPENDENCIES` and
+`LINK_LIBRARIES`. It registers metadata for `add_dice_mods()` even when no
+embedded core is configured, so a custom runtime or an isolated test can
+compile the same sources against a different Roll configuration. It does
+not create traditional preload libraries or legacy object libraries.
 
 The Roll configuration must import the module descriptions that correspond to
 the compiled modules. The import path for externally maintained module
