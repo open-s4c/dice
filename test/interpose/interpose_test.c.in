@@ -98,16 +98,20 @@ MM_RETURN_FOO
 fake_FOO(MM_PARAMS_FOO)
 {
     /* check that every argument is as expected (unless should be skipped). */
+#if !MM_NOARGS_FOO
     $__begin(AA = MM_ARGS_FOO);
     $__UNLESS_FOO_AA;
     ensure(AA == E_FOO.AA);
     $__end();
+#endif
 
     /* skipped arguments should be void-cast to silent compiler warnings. */
+#if !MM_NOARGS_FOO
     $__begin(AA = MM_ARGS_FOO);
     $__WHEN_FOO_AA;
     (void)AA;
     $__end();
+#endif
 
 
     /* mark as called*/
@@ -129,10 +133,12 @@ PS_SUBSCRIBE(CHAIN_INTERCEPT_BEFORE, MAKE_UPCASE, {
 
     /* check fields match expectations */
     struct FOO_event *ev = EVENT_PAYLOAD(ev);
+#if !MM_NOARGS_FOO
     $__begin(AA = MM_ARGS_FOO);
     $__UNLESS_FOO_AA; // should skip check?
     ASSERT_FIELD_EQ(&E_FOO, AA);
     $__end();
+#endif
 
     /* reinitialize the expected with new content to ensure the interceptor
      * is using the arguments of the event instead of the function parameters.
@@ -148,14 +154,18 @@ PS_SUBSCRIBE(CHAIN_INTERCEPT_BEFORE, MAKE_UPCASE, {
     $__end();
 
     /* ensure fields are the same if they should */
+#if !MM_NOARGS_FOO
     $__begin(AA = MM_ARGS_FOO);
     E_FOO.AA = E_FOO.__FOO_AA_SAME_AS;
     $__end();
+#endif
 
     /* manual memcpy to avoid recursion */
+#if !MM_NOARGS_FOO
     $__begin(AA = MM_ARGS_FOO);
     ev->AA = E_FOO.AA;
     $__end();
+#endif
 
     /* finally let the function be FOO */
     ev->func = fake_FOO;
@@ -165,10 +175,13 @@ PS_SUBSCRIBE(CHAIN_INTERCEPT_AFTER, MAKE_UPCASE, {
     if (!enabled())
         return PS_STOP_CHAIN;
     struct FOO_event *ev = EVENT_PAYLOAD(ev);
+    (void)ev;
+#if !MM_NOARGS_FOO
     $__begin(AA = MM_ARGS_FOO);
     $__UNLESS_FOO_AA; // should skip check?
     ASSERT_FIELD_EQ(&E_FOO, AA);
     $__end();
+#endif
     $_returns MM_RETURN_FOO $.? ASSERT_FIELD_EQ(&E_FOO, ret);
 })
 $_end();
@@ -183,21 +196,28 @@ test_FOO(void)
     event_init(&E_FOO, sizeof(struct FOO_event));
 
     /* ensure that fields that must be equal are actually equal */
+#if !MM_NOARGS_FOO
     $__begin(AA = MM_ARGS_FOO);
     E_FOO.AA = E_FOO.__FOO_AA_SAME_AS;
     $__end();
+#endif
     $__begin(AA = FOO);
     E_FOO.ret = E_FOO.__FOO_ret_SAME_AS;
     $__end();
 
     /* Call the intercepted symbol directly, including libc leaf functions. */
     enable(fake_FOO);
+#if MM_NOARGS_FOO
+    $_returns MM_RETURN_FOO $.!? ret =
+        FOO();
+#else
     $_returns MM_RETURN_FOO $.!? ret =                                   //
                                  FOO(                                    //
                                      $__begin(AA = MM_ARGS_FOO $__kill), //
                                      E_FOO.AA,                           //
                                      $__end(),                           //
                                  );
+#endif
     ensure(called);
     $_returns MM_RETURN_FOO $.? ensure(ret == E_FOO.ret);
     disable();

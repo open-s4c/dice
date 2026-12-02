@@ -159,6 +159,7 @@ set(DICE_SCRIPT
 if(${DICE_TESTS})
   include(CTest)
   enable_testing()
+  include(cmake/DiceInterposeTests.cmake)
   add_subdirectory(test)
 endif()
 

@@ -1,23 +1,23 @@
 # Copyright (C) 2025 Huawei Technologies Co., Ltd.                             #
 # SPDX-License-Identifier: 0BSD                                                #
 
-set(INCL_malloc '<dice/events/malloc.h>')
+set(INCL_malloc "<dice/events/malloc.h>")
 set(FUNS_malloc malloc calloc realloc free posix_memalign aligned_alloc)
 if(NOT APPLE)
-  list(APPEND INCL_malloc '<malloc.h>')
+  list(APPEND INCL_malloc "<malloc.h>")
   list(APPEND FUNS_malloc malloc_usable_size)
 endif()
 
-set(INCL_memcpy '<dice/events/memcpy.h>')
+set(INCL_memcpy "<dice/events/memcpy.h>")
 set(FUNS_memcpy memcpy memmove)
 if(${DICE_MEMSET})
   set(FUNS_memcpy ${FUNS_memcpy} memset)
 endif()
 
-set(INCL_mman '<dice/events/mman.h>')
+set(INCL_mman "<dice/events/mman.h>")
 set(FUNS_mman mmap munmap)
 
-set(INCL_pthread_create '<dice/events/pthread.h>')
+set(INCL_pthread_create "<dice/events/pthread.h>")
 set(FUNS_pthread_create pthread_create pthread_join)
 
 set(INCL_pthread_mutex ${INCL_pthread_create})
@@ -53,7 +53,7 @@ if(NOT APPLE)
                             pthread_spin_trylock pthread_spin_unlock)
 endif()
 
-set(INCL_sem '<dice/events/semaphore.h>')
+set(INCL_sem "<dice/events/semaphore.h>")
 set(FUNS_sem sem_post sem_wait sem_trywait)
 if(NOT APPLE)
   set(FUNS_sem ${FUNS_sem} sem_timedwait)
@@ -61,12 +61,12 @@ endif()
 
 # TODO: create special tests for CHAIN_INTERCEPT_EVENT chain. Currently, we can only
 # test CHAIN_INTERCEPT_BEFORE and CHAIN_INTERCEPT_AFTER.
-set(INCL_annotate_rwlock '<dice/events/annotate_rwlock.h>')
+set(INCL_annotate_rwlock "<dice/events/annotate_rwlock.h>")
 set(FUNS_annotate_rwlock AnnotateRWLockCreate AnnotateRWLockDestroy
                          AnnotateRWLockAcquired AnnotateRWLockReleased)
 
 set(FUNS_cxa __cxa_guard_acquire __cxa_guard_release __cxa_guard_abort)
-set(INCL_cxa '<dice/events/cxa.h>')
+set(INCL_cxa "<dice/events/cxa.h>")
 
 set(MODS
     mman
@@ -89,62 +89,32 @@ if(NOT APPLE)
   set(MODS ${MODS} memcpy pthread_spinlock)
 endif()
 
-# generate interpose test source
-foreach(MOD ${MODS})
-  set(TARGET ${MOD}_test)
-  set(TARGET_SRC ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.c)
-  string(REPLACE ";" "\;" FUNS_${MOD} "${FUNS_${MOD}}")
-  string(REPLACE ";" "\;" INCL_${MOD} "${INCL_${MOD}}")
-  add_custom_command(
-    OUTPUT ${TARGET_SRC}
-    COMMAND
-      $<TARGET_FILE:tmplr> "-DINCL=${INCL_${MOD}}" "-DFOO=${FUNS_${MOD}}"
-      ${CMAKE_CURRENT_SOURCE_DIR}/interposed_.h.in
-      ${CMAKE_CURRENT_SOURCE_DIR}/interpose_test.c.in #
-      > ${TARGET}_.c.tmp
-    COMMAND ${CMAKE_COMMAND} -E rename ${TARGET}_.c.tmp ${TARGET}_.c
-    COMMAND
-      $<TARGET_FILE:tmplr> -sP\\$$_ "-DFOO=${FUNS_${MOD}}"
-      ${CMAKE_CURRENT_SOURCE_DIR}/interposed__.h.in ${TARGET}_.c #
-      > ${TARGET}.c.tmp
-    COMMAND ${CMAKE_COMMAND} -E rename ${TARGET}.c.tmp ${TARGET}.c
-    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/interpose_test.c.in
-            ${CMAKE_CURRENT_SOURCE_DIR}/interposed_.h.in
-            ${CMAKE_CURRENT_SOURCE_DIR}/interposed__.h.in)
-  add_custom_target(expand-test-${MOD} DEPENDS ${TARGET_SRC})
-  set_source_files_properties(${TARGET_SRC} PROPERTIES GENERATED TRUE)
-  add_dependencies(expand-tests expand-test-${MOD})
-endforeach()
-
-# test cases
-foreach(MOD ${MODS})
-  set(TARGET ${MOD}_test)
-  add_executable(${TARGET} ${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.c)
-  add_dependencies(${TARGET} expand-test-${MOD})
-  target_link_libraries(${TARGET} PRIVATE dice.h dice tsano pthread)
+# Use the same generator as external Roll modules while preserving the
+# traditional built-in preload tests and their platform-specific options.
+foreach(MOD IN LISTS MODS)
+  set(extra_args)
   if(MOD STREQUAL "malloc" AND CMAKE_SYSTEM_NAME STREQUAL "NetBSD")
-    target_link_libraries(${TARGET} PRIVATE jemalloc)
+    list(APPEND extra_args LINK_LIBRARIES jemalloc)
   endif()
-  target_compile_options(
-    ${TARGET} PRIVATE -fno-builtin-memcpy -fno-builtin-memset
-                      -fno-builtin-memmmove)
-
-  set(PRELOAD $<TARGET_FILE:dice-${MOD}>)
-
-  if(${MOD} STREQUAL "memcpy" AND ${DICE_MEMSET})
-    set(PRELOAD "$<TARGET_FILE:dice-wrap_memset>:${PRELOAD}")
+  if(MOD STREQUAL "cxa")
+    list(APPEND extra_args LINK_LIBRARIES stdc++)
   endif()
-
-  add_test(NAME interpose-${TARGET}
-           COMMAND ${DICE_SCRIPT} -preload ${PRELOAD}
-                   ${CMAKE_CURRENT_BINARY_DIR}/${TARGET})
-
-  if(${ENABLE_SANITIZER})
-    target_compile_options(${TARGET} PRIVATE ${LIBSAN_C_FLAGS})
-    target_link_options(${TARGET} PRIVATE ${LIBSAN_LD_FLAGS})
-    target_link_libraries(${TARGET} PRIVATE ${LIBSAN_LINK})
+  if(MOD STREQUAL "memcpy" AND DICE_MEMSET)
+    list(APPEND extra_args PRELOAD_TARGETS dice-wrap_memset dice-memcpy)
   endif()
+  dice_add_interpose_test(
+    ${MOD}
+    HEADER ${INCL_${MOD}}
+    FUNCTIONS ${FUNS_${MOD}}
+    ${extra_args})
 endforeach()
 
-target_link_libraries(cxa_test PRIVATE stdc++)
+# Exercise the Roll-specific linking path in Dice CI as well. Keep the
+# existing native preload test above, including under sanitizers.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ENABLE_SANITIZER)
+  dice_add_interpose_test(
+    mman
+    CONFIG "${CMAKE_CURRENT_SOURCE_DIR}/mman.dice"
+    HEADER ${INCL_mman}
+    FUNCTIONS ${FUNS_mman})
+endif()
