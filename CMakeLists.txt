@@ -157,6 +157,8 @@ set(DICE_ROLL_CONFIG "" CACHE FILEPATH
     "Dice Roll configuration for an embedded runtime (empty disables it)")
 set(DICE_ROLL_IMPORT_PATHS "" CACHE STRING
     "Semicolon-separated extra Dice Roll import search roots")
+set(DICE_ROLL_IMPORTS "" CACHE STRING
+    "Semicolon-separated additional Roll library imports")
 
 # Create the embedded core before registering interceptor modules.
 if(DICE_ROLL_CONFIG)
@@ -164,6 +166,9 @@ if(DICE_ROLL_CONFIG)
   set(roll_import_args)
   if(DICE_ROLL_IMPORT_PATHS)
     list(APPEND roll_import_args IMPORT_PATHS ${DICE_ROLL_IMPORT_PATHS})
+  endif()
+  if(DICE_ROLL_IMPORTS)
+    list(APPEND roll_import_args IMPORTS ${DICE_ROLL_IMPORTS})
   endif()
   add_dice_core(
     dice-roll-core "${DICE_ROLL_CONFIG}" ${roll_import_args})

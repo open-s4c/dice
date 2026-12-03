@@ -992,6 +992,41 @@ read_import(const struct sxp *library, const char *ancestors[], int depth)
     free(files);
 }
 
+/* Command-line imports are top-level import forms appended to the config. */
+static void
+read_cli_import(const char *argument, const char *ancestors[])
+{
+    char path[NAME_SIZE];
+    if (!*argument || strlen(argument) >= sizeof(path))
+        fail("invalid --import library name: %s", argument);
+    strcpy(path, argument);
+
+    struct sxp parts[NAME_SIZE] = {0};
+    struct sxp library = {
+        .kind = SXP_LIST,
+        .line = 1,
+        .child = parts,
+    };
+    struct sxp *node = parts;
+    char *part = path;
+    for (;;) {
+        char *slash = strchr(part, '/');
+        if (slash)
+            *slash = '\0';
+        if (!*part)
+            fail("invalid --import library name: %s", argument);
+        node->kind = SXP_SYMBOL;
+        node->line = 1;
+        node->text = part;
+        if (!slash)
+            break;
+        node->next = node + 1;
+        node++;
+        part = slash + 1;
+    }
+    read_import(&library, ancestors, 0);
+}
+
 static void
 read_forms(const struct sxp *forms, const char *path, const char *ancestors[],
            int depth, const char *scope, bool module_scope)
@@ -2317,10 +2352,11 @@ usage(FILE *out)
 {
     fputs(
         "Usage: dice-roll [-I DIRECTORY ...] CONFIG.dice --output DIRECTORY\n"
-        "                 [--name NAME] [--depfile FILE]\n"
-        "       dice-roll [-I DIRECTORY ...] --check CONFIG.dice\n"
-        "       dice-roll [-I DIRECTORY ...] --query CONFIG.dice\n"
-        "       dice-roll [-I DIRECTORY ...] --graph CONFIG.dice\n"
+        "                 [--import LIBRARY ...] [--name NAME] [--depfile FILE]\n"
+        "       dice-roll [-I DIRECTORY ...] [--import LIBRARY ...] --check CONFIG.dice\n"
+        "       dice-roll [-I DIRECTORY ...] [--import LIBRARY ...] --query CONFIG.dice\n"
+        "       dice-roll [-I DIRECTORY ...] [--import LIBRARY ...] --graph CONFIG.dice\n"
+        "--import dice/malloc appends (import (dice malloc)) to the config.\n"
         "Imports search -I directories in order, then " DICE_SOURCE_DIR
         "/src.\n"
         "Use -I NAMESPACE=DIRECTORY to mount a namespace (e.g. "
@@ -2352,6 +2388,8 @@ main(int argc, char **argv)
     enum { ROLL, CHECK, QUERY, GRAPH } mode = ROLL;
     const char *config                      = NULL;
     const char *directory = NULL, *name = NULL, *depfile = NULL;
+    const char *imports[LIMIT];
+    size_t nimports = 0;
     for (int i = 1; i < argc; i++) {
         if ((!strcmp(argv[i], "--check") || !strcmp(argv[i], "--query") ||
              !strcmp(argv[i], "--graph")) &&
@@ -2362,6 +2400,9 @@ main(int argc, char **argv)
         } else if (!strncmp(argv[i], "-I", 2) && (argv[i][2] || i + 1 < argc)) {
             const char *path = argv[i][2] ? argv[i] + 2 : argv[++i];
             add_import_path(path);
+        } else if (!strcmp(argv[i], "--import") && i + 1 < argc &&
+                   nimports < COUNT(imports)) {
+            imports[nimports++] = argv[++i];
         } else if ((!strcmp(argv[i], "--output") || !strcmp(argv[i], "-o")) &&
                    !directory && i + 1 < argc) {
             directory = argv[++i];
@@ -2388,6 +2429,8 @@ main(int argc, char **argv)
                true);
     const char *ancestors[32];
     read_config(input_name, ancestors, 0, false, "", false);
+    for (size_t i = 0; i < nimports; i++)
+        read_cli_import(imports[i], ancestors);
     resolve();
     if (mode == ROLL)
         generate(directory, name ? name : "dice", depfile);

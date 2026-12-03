@@ -33,11 +33,11 @@ function(_dice_source target path slot runtime)
 endfunction()
 
 function(add_dice_core target config)
-  cmake_parse_arguments(PARSE_ARGV 2 CORE "CHECK_ROUTES" "" "IMPORT_PATHS")
+  cmake_parse_arguments(PARSE_ARGV 2 CORE "CHECK_ROUTES" "" "IMPORT_PATHS;IMPORTS")
   if(CORE_UNPARSED_ARGUMENTS OR CORE_KEYWORDS_MISSING_VALUES OR NOT config)
     message(
       FATAL_ERROR
-        "Usage: add_dice_core(target config.dice [CHECK_ROUTES] [IMPORT_PATHS directory ...])")
+        "Usage: add_dice_core(target config.dice [CHECK_ROUTES] [IMPORT_PATHS directory ...] [IMPORTS library ...])")
   endif()
   if(NOT TARGET "${target}")
     message(FATAL_ERROR "add_dice_core: target '${target}' does not exist")
@@ -92,12 +92,26 @@ function(add_dice_core target config)
                            "${CMAKE_CURRENT_SOURCE_DIR}")
     list(APPEND import_args -I "${namespace}${directory}")
   endforeach()
+  foreach(library IN LISTS CORE_IMPORTS)
+    # Bare module names are shorthand for the Dice namespace.
+    if(NOT library MATCHES "/")
+      set(library "dice/${library}")
+    endif()
+    list(APPEND import_args --import "${library}")
+  endforeach()
+
+  # Makefile generators do not necessarily rebuild a custom command when only
+  # its arguments change. Record the effective arguments as a dependency;
+  # file(CONFIGURE) updates the timestamp only when the contents change.
+  set(arguments "${generated}/roll-args.txt")
+  file(CONFIGURE OUTPUT "${arguments}"
+       CONTENT "@config@\n@import_args@\n" @ONLY)
   add_custom_command(
     OUTPUT "${generated}/dice.c" "${header}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${generated}"
     COMMAND $<TARGET_FILE:${generator}> ${import_args} "${config}" --output
             "${generated}" --depfile "${generated}/dice.d"
-    DEPENDS ${generator} "${config}"
+    DEPENDS ${generator} "${config}" "${arguments}"
     DEPFILE "${generated}/dice.d"
     VERBATIM)
   add_custom_target(${target}-dice-generate DEPENDS "${generated}/dice.c"

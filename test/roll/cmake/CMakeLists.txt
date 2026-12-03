@@ -25,6 +25,8 @@ foreach(runtime foo bar)
   set(checks)
   if(runtime STREQUAL "bar")
     set(checks CHECK_ROUTES)
+  elseif(DICE_TEST_ROLL_IMPORTS)
+    list(APPEND checks IMPORTS ${DICE_TEST_ROLL_IMPORTS})
   endif()
   add_dice_core(
     ${runtime}

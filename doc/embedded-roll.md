@@ -9,7 +9,8 @@ cmake -S dice -B build-roll \
   -DDICE_TESTS=OFF -DDICE_BENCHMARKS=OFF \
   -DDICE_MODULE_DIRS=/path/to/craps/dice-extension \
   -DDICE_ROLL_CONFIG=/path/to/craps/dice-extension/roll/craps.dice \
-  -DDICE_ROLL_IMPORT_PATHS=dice=/path/to/craps/dice-extension/roll
+  -DDICE_ROLL_IMPORT_PATHS=dice=/path/to/craps/dice-extension/roll \
+  '-DDICE_ROLL_IMPORTS=malloc;pthread_create'
 cmake --build build-roll --target \
   dice-roll-core dice-roll-self dice-roll-pthread_create dice-roll-malloc dice-roll-fcntl
 ```
@@ -37,7 +38,12 @@ compile the same sources against a different Roll configuration. It does
 not create traditional preload libraries or legacy object libraries.
 
 The Roll configuration must import the module descriptions that correspond to
-the compiled modules. The import path for externally maintained module
+the compiled modules. `DICE_ROLL_IMPORTS` is a semicolon-separated list of
+additional imports, appended to the base configuration by the generator.
+Bare names such as `malloc` mean `dice/malloc`; qualified library names
+are accepted too. The list controls declarations, not which object targets
+are built. Changing it regenerates the core configuration; no intermediate
+`.dice` file is created. The import path for externally maintained module
 descriptions should use the `dice=` namespace, because `add_dice_mods`
 assigns slots named `SLOT_DICE_<MODULE>`. Unselected module declarations
 may remain in the configuration.

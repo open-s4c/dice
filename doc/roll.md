@@ -44,6 +44,9 @@ PS_SUBSCRIBE(CAPTURE_EVENT, EVENT_THREAD_START, {
 directory and compiles the dispatch code and ordinary core sources into the
 target. `add_dice_mods` compiles the selected interceptor sources into that same
 target. Declare their routes with `import` in the configuration as well.
+The optional `IMPORTS` argument of `add_dice_core()` appends library imports
+using the same resolver. CMake accepts qualified names such as `dice/malloc`,
+or bare Dice module names such as `malloc`.
 Imports and includes are tracked as build dependencies. Searched directories
 are tracked too, so adding a higher-precedence import override regenerates the
 configured runtime during an incremental build.
@@ -215,7 +218,12 @@ build/src/cli/dice-roll observer.dice --output generated
 
 `--query` reports all configured names and IDs, including built-in aliases.
 `--graph` emits DOT output. Use `-I DIRECTORY` or `-I NAMESPACE=DIRECTORY` to
-add import roots, and `--depfile FILE` to write configuration dependencies. The
+add import roots. Repeat `--import LIBRARY` to append top-level imports without
+editing the configuration, in any CLI mode. A slash-separated library name
+is interpreted just like the components of an import form, e.g.
+`--import dice/malloc` is equivalent to `(import (dice malloc))`. Imports
+are loaded once using the same search paths and dependency tracking as imports
+in a configuration file. Use `--depfile FILE` to write configuration dependencies. The
 generated C file contains dispatch code and tables; the CMake helpers compile it
 with the Dice core and the selected modules.
 
