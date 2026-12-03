@@ -139,6 +139,10 @@ if(NOT "${DICE_PUBSUB_CTOR_INIT}")
   add_compile_definitions(DICE_DISABLE_PUBSUB_CTOR_INIT)
 endif()
 
+# Roll module catalogs may live in independently maintained extension repos.
+set(DICE_MODULE_DIRS "" CACHE STRING
+    "External Roll module catalog directories")
+
 # ------------------------------------------------------------------------------
 # Include directories
 # ------------------------------------------------------------------------------
@@ -148,6 +152,30 @@ add_subdirectory(include)
 add_subdirectory(src)
 include(cmake/roll.cmake)
 
+# Embedded Roll configuration, shared by explicitly registered modules.
+set(DICE_ROLL_CONFIG "" CACHE FILEPATH
+    "Dice Roll configuration for an embedded runtime (empty disables it)")
+set(DICE_ROLL_IMPORT_PATHS "" CACHE STRING
+    "Semicolon-separated extra Dice Roll import search roots")
+set(DICE_ROLL_IMPORTS "" CACHE STRING
+    "Semicolon-separated additional Roll library imports")
+
+# Create the embedded core before registering interceptor modules.
+if(DICE_ROLL_CONFIG)
+  add_library(dice-roll-core OBJECT EXCLUDE_FROM_ALL)
+  set(roll_import_args)
+  if(DICE_ROLL_IMPORT_PATHS)
+    list(APPEND roll_import_args IMPORT_PATHS ${DICE_ROLL_IMPORT_PATHS})
+  endif()
+  if(DICE_ROLL_IMPORTS)
+    list(APPEND roll_import_args IMPORTS ${DICE_ROLL_IMPORTS})
+  endif()
+  add_dice_core(
+    dice-roll-core "${DICE_ROLL_CONFIG}" ${roll_import_args})
+endif()
+
+add_subdirectory(src/mod)
+
 set(DICE_SCRIPT
     env DICE_BUILD=${PROJECT_BINARY_DIR} DICE_SOURCE=${PROJECT_SOURCE_DIR}
     ${PROJECT_SOURCE_DIR}/scripts/dice)
@@ -155,8 +183,25 @@ set(DICE_SCRIPT
 if(${DICE_TESTS})
   include(CTest)
   enable_testing()
+  include(cmake/DiceInterposeTests.cmake)
   add_subdirectory(test)
 endif()
+
+# Register external Roll modules. Their tests use the shared test helper.
+foreach(EXTENSION_DIR IN LISTS DICE_MODULE_DIRS)
+  get_filename_component(EXTENSION_DIR "${EXTENSION_DIR}" ABSOLUTE
+                         BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
+  if(NOT EXISTS "${EXTENSION_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR
+            "Dice extension has no CMakeLists.txt: ${EXTENSION_DIR}")
+  endif()
+  get_filename_component(EXTENSION_NAME "${EXTENSION_DIR}" NAME)
+  string(MD5 EXTENSION_ID "${EXTENSION_DIR}")
+  add_subdirectory(
+    "${EXTENSION_DIR}"
+    "${CMAKE_CURRENT_BINARY_DIR}/extensions/${EXTENSION_NAME}-${EXTENSION_ID}")
+endforeach()
+
 
 if(${DICE_BENCHMARKS})
   add_subdirectory(bench/micro)

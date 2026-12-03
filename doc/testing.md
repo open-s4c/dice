@@ -60,3 +60,29 @@ NOTE: That sanitizer tests do not work in all configurations.
 
 Refer back to `doc/contributing.md` for the checklist that reviewers expect when
 new behaviours are added.
+
+## Generated interposition tests for Roll modules
+
+When `DICE_TESTS` is enabled, Dice provides `dice_add_interpose_test()`.
+External module catalogs may use it after declaring their module object targets:
+
+```cmake
+dice_add_interpose_test(
+  socket
+  CONFIG "${DICE_ROLL_CONFIG}"
+  IMPORT_PATHS ${DICE_ROLL_IMPORT_PATHS}
+  HEADER "<dice/events/socket.h>"
+  FUNCTIONS socket socketpair bind
+  MAPPINGS "${CMAKE_CURRENT_SOURCE_DIR}/test/interpose/interposed_.h.in"
+  INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/include")
+```
+
+The configuration must import the tested module and allow dynamic callbacks.
+The helper generates the test source, builds an isolated Roll runtime with
+the specified module, and runs the linked executable directly. The shared
+template supports zero-argument functions by mapping
+`MM_PARAMS_<function>` to `void` and `MM_ARGS_<function>` to `NONE`.
+The second tmplr pass eliminates the sentinel's argument-related code.
+Use the `dice-roll-interpose-tests` build target and
+`ctest -R '^roll-interpose-'` to build and run the generated Roll tests.
+Dice's existing preload tests use the same generator without `CONFIG`.
