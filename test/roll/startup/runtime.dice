@@ -1,0 +1,2 @@
+(callbacks true)
+(import (dice self) (dice pthread_mutex))
