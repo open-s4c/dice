@@ -1,4 +1,7 @@
 if(NOT CMAKE_CROSSCOMPILING)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    add_subdirectory(startup)
+  endif()
   # The script-based generator tests invoke this tool at test time.
   add_custom_target(roll-test-tools ALL DEPENDS dice-cli)
   set(roll_dl_libs ${CMAKE_DL_LIBS})
