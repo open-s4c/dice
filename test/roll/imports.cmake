@@ -63,6 +63,45 @@ contains("event EVENT_IMPORTED 201")
 run("${DICE}" --check "${root}/search.dice" -I "${first}")
 run("${DICE}" --graph -I "${first}" "${root}/search.dice")
 run("${DICE}" "${root}/search.dice" -I "${first}" -o "${root}/search")
+# Command-line imports are equivalent to appended import forms and use the
+# same import-once semantics and dependency tracking.
+file(WRITE "${root}/cli-base.dice" "(import (dice self))\n")
+file(WRITE "${root}/cli-full.dice"
+     "(import (dice self) (dice malloc) (dice pthread_create) (app types))\n")
+run("${DICE}" -I "${first}" --query "${root}/cli-full.dice")
+set(expected "${output}")
+run("${DICE}" --import dice/malloc --query "${root}/cli-base.dice"
+    --import dice/pthread_create -I "${first}" --import app/types
+    --import dice/self --import dice/malloc)
+if(NOT output STREQUAL expected)
+  message(FATAL_ERROR "Command-line imports differ from config imports")
+endif()
+run("${DICE}" --check "${root}/cli-base.dice" --import dice/malloc)
+run("${DICE}" --graph "${root}/cli-base.dice" --import dice/malloc)
+contains("dice/malloc")
+run("${DICE}" "${root}/cli-base.dice" --import dice/malloc
+    --import dice/pthread_create --import app/types -I "${first}"
+    -o "${root}/cli-generated" --depfile "${root}/cli-deps.d")
+run("${DICE}" "${root}/cli-full.dice" -I "${first}"
+    -o "${root}/cli-full")
+foreach(extension c h)
+  file(SHA256 "${root}/cli-generated/dice.${extension}" cli)
+  file(SHA256 "${root}/cli-full/dice.${extension}" full)
+  if(NOT cli STREQUAL full)
+    message(FATAL_ERROR "Command-line imports changed generated dice.${extension}")
+  endif()
+endforeach()
+file(READ "${root}/cli-deps.d" output)
+contains("/src/mod/malloc.dice")
+contains("/src/mod/pthread_create.dice")
+contains("/app/types.dice")
+foreach(library "dice/" "/dice/malloc" "dice//malloc" "dice/../malloc"
+                "dice/(malloc)" "dice/does_not_exist")
+  fails("import|identifier" "${DICE}" --check "${root}/cli-base.dice"
+        --import "${library}")
+endforeach()
+fails("Usage:" "${DICE}" --check "${root}/cli-base.dice" --import)
+
 file(WRITE "${first}/dice/self.dice" "(module replacement)\n")
 file(WRITE "${root}/override.dice" "(import (dice self))\n")
 run("${DICE}" --query -I "${first}" "${root}/override.dice")

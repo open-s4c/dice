@@ -3,4 +3,3 @@
 
 add_subdirectory(cli)
 add_subdirectory(dice)
-add_subdirectory(mod)

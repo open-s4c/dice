@@ -6,7 +6,7 @@ add_subdirectory("${DICE_SOURCE}" dice EXCLUDE_FROM_ALL)
 find_package(Threads REQUIRED)
 
 foreach(module tsan stacktrace)
-  get_target_property(options dice-${module}.o DICE_MODULE_OPTIONS)
+  get_target_property(options dice-module-${module} DICE_MODULE_OPTIONS)
   if(NOT "${OPTIONS_${module}}" IN_LIST options OR NOT "-fno-sanitize=all"
                                                 IN_LIST options)
     message(FATAL_ERROR
@@ -25,6 +25,8 @@ foreach(runtime foo bar)
   set(checks)
   if(runtime STREQUAL "bar")
     set(checks CHECK_ROUTES)
+  elseif(DICE_TEST_ROLL_IMPORTS)
+    list(APPEND checks IMPORTS ${DICE_TEST_ROLL_IMPORTS})
   endif()
   add_dice_core(
     ${runtime}

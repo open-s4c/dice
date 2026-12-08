@@ -165,6 +165,7 @@ PS_SUBSCRIBE(CHAIN_INTERCEPT_AFTER, MAKE_UPCASE, {
     if (!enabled())
         return PS_STOP_CHAIN;
     struct FOO_event *ev = EVENT_PAYLOAD(ev);
+    (void)ev;
     $__begin(AA = MM_ARGS_FOO);
     $__UNLESS_FOO_AA; // should skip check?
     ASSERT_FIELD_EQ(&E_FOO, AA);

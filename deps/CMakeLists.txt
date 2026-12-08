@@ -10,19 +10,29 @@ set(TMPLR_VERSION_IN ${TMPLR_BINDIR}/version.h.in)
 set(TMPLR_VERSIONIZE_CMAKE ${CMAKE_CURRENT_BINARY_DIR}/tmplr-versionize.cmake)
 
 file(MAKE_DIRECTORY ${TMPLR_BINDIR})
-file(WRITE ${TMPLR_VERSION_IN}
-     "#ifndef TMPLR_VERSION_H\n#define TMPLR_VERSION_H\n#define TMPLR_VERSION \"dice-__VERSION__\"\n#endif\n")
-file(WRITE ${TMPLR_VERSIONIZE_CMAKE}
-     "execute_process(\n"
-     "  COMMAND \"${TMPLR_SRCDIR}/.versionize.sh\" -r \"\${INPUT}\"\n"
-     "  OUTPUT_FILE \"\${OUTPUT}\"\n"
-     "  COMMAND_ERROR_IS_FATAL ANY)\n")
+# A configure-only change must not rebuild the shared generator and invalidate
+# every Roll configuration. Update the version inputs only if their contents
+# change, just as for per-runtime Roll arguments.
+file(CONFIGURE
+  OUTPUT "${TMPLR_VERSION_IN}"
+  CONTENT "#ifndef TMPLR_VERSION_H\n#define TMPLR_VERSION_H\n#define TMPLR_VERSION \"dice-__VERSION__\"\n#endif\n"
+  @ONLY)
+file(CONFIGURE
+  OUTPUT "${TMPLR_VERSIONIZE_CMAKE}"
+  CONTENT [=[
+execute_process(
+  COMMAND "@TMPLR_SRCDIR@/.versionize.sh" -r "${INPUT}"
+  OUTPUT_FILE "${OUTPUT}"
+  COMMAND_ERROR_IS_FATAL ANY)
+]=]
+  @ONLY)
 
 add_custom_command(
   OUTPUT ${TMPLR_VERSION_H}
   COMMAND ${CMAKE_COMMAND} -DINPUT=${TMPLR_VERSION_IN} -DOUTPUT=${TMPLR_VERSION_H}
           -P ${TMPLR_VERSIONIZE_CMAKE}
   DEPENDS ${TMPLR_SRCDIR}/.versionize.sh ${TMPLR_VERSION_IN}
+          ${TMPLR_VERSIONIZE_CMAKE}
   WORKING_DIRECTORY ${TMPLR_SRCDIR}
   VERBATIM)
 
@@ -77,7 +87,7 @@ else()
       -I${TMPLR_SRCDIR}/include -I${TMPLR_HOST_BINDIR} -o
       ${TMPLR_HOST_BINDIR}/tmplr ${TMPLR_SRCDIR}/tmplr.c
     DEPENDS ${TMPLR_SRCDIR}/tmplr.c ${TMPLR_SRCDIR}/.versionize.sh
-            ${TMPLR_VERSION_IN})
+            ${TMPLR_VERSION_IN} ${TMPLR_VERSIONIZE_CMAKE})
   add_custom_target(tmplr-host DEPENDS ${TMPLR_HOST_BINDIR}/tmplr)
 
   # Step 3. Create dependency to build tmplr-host version when tmplr is built.

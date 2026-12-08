@@ -116,6 +116,37 @@ if(NOT now STREQUAL foo_time)
   message(FATAL_ERROR "Unchanged configuration was regenerated")
 endif()
 
+# Adding and removing a command-line import regenerates only the affected
+# configuration, without touching its .dice file. Test both shorthand and
+# explicit library paths through add_dice_core's IMPORTS argument.
+run("${CMAKE_COMMAND}" -E sleep 1)
+run(${configure} -DDICE_TEST_ROLL_IMPORTS=mman)
+run("${CMAKE_COMMAND}" --build "${build}" --target foo-dice-generate)
+file(READ "${build}/foo-dice/dice.h" header)
+if(NOT header MATCHES "#define SLOT_DICE_MMAN ")
+  message(FATAL_ERROR "Additional CMake import was not applied")
+endif()
+file(SHA256 "${build}/foo-dice/dice.h" imported)
+run(${configure} -DDICE_TEST_ROLL_IMPORTS=dice/mman)
+run("${CMAKE_COMMAND}" --build "${build}" --target foo-dice-generate)
+file(SHA256 "${build}/foo-dice/dice.h" qualified)
+if(NOT imported STREQUAL qualified)
+  message(FATAL_ERROR "Qualified and shorthand imports differ")
+endif()
+run("${CMAKE_COMMAND}" -E sleep 1)
+run(${configure} -DDICE_TEST_ROLL_IMPORTS=)
+run("${CMAKE_COMMAND}" --build "${build}" -j 4)
+file(READ "${build}/foo-dice/dice.h" header)
+if(header MATCHES "#define SLOT_DICE_MMAN ")
+  message(FATAL_ERROR "Removed CMake import remains in the configuration")
+endif()
+file(TIMESTAMP "${build}/bar-dice/dice.h" now "%s")
+if(NOT now STREQUAL bar_time)
+  message(FATAL_ERROR "Changing imports regenerated unrelated bar configuration")
+endif()
+run("${build}/foo-app" 32 200)
+run("${build}/bar-app" 64 400)
+
 # An initially absent higher-precedence file must replace the bundled import
 # during an ordinary incremental build, without reconfiguring the project.
 run("${CMAKE_COMMAND}" -E sleep 1)
